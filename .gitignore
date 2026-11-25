@@ -1,0 +1,31 @@
+# Backups automáticos de KiCad (bulky, no aportan historial útil - ya está git)
+**/mechanical_aereator_SMD-backups/
+*.zip
+
+# Historial local de VS Code (extensión "Local History"), no es un repo real
+.history/
+
+# Archivos de bloqueo de KiCad
+*.lck
+
+# Basura del sistema operativo
+Thumbs.db
+.DS_Store
+
+# Archivos temporales de render/preview que puedan quedar sueltos
+_diag*.png
+_test_*.stl
+
+# Configuración local de la herramienta Claude Code (no es parte del proyecto)
+.claude/
+
+# Credenciales LoRaWAN reales del dispositivo — nunca subir. Ver la
+# plantilla en lorawan_credentials.h.example
+aireador_v2.4.0/lorawan_credentials.h
+
+# Salidas regeneradas por ruteo_manual/construir.sh (el resultado final va a
+# mechanical_aereator_SMD.kicad_pcb)
+**/ruteo_manual/ruteado.*
+**/ruteo_manual/base_colocacion.kicad_pro
+**/ruteo_manual/drc.json
+**/ruteo_manual/*.kicad_prl
