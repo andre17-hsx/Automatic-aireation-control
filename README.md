@@ -168,17 +168,20 @@ Firmware **v2.6.0** was tested on the aerator with these results:
 | Full start and stop cycle under normal operation | ✅ Correct |
 | Unexpected ESP32 reset while running | ✅ Restored the last known state without manual action |
 | Total power cut while running | ✅ Restored the last known state on power-up, without STOP having been pressed first |
-| Stop sequence, deceleration line (IN2) | ⚠️ Relay stays energized longer than expected (see below) |
+| Stop sequence, deceleration line (IN2) | ✅ Solved with position-sensor feedback (see below) |
 
-**Open finding: deceleration relay (IN2).**
-- **What happens:** in the "waiting for engine off" phase, IN2 is held high
-  continuously until the minimum-throttle limit switch confirms.
-- **Why it is a problem:** unlike the previous phase, this one has no backup
-  timeout, so IN2 stays on if the confirmation never arrives.
-- **Planned fix:**
-  - check the limit-switch wiring, because a floating input with no
-    reference resistor is suspected;
-  - add a timeout to that phase.
+**Finding solved: deceleration relay (IN2).**
+- **What happened:** in the "waiting for engine off" phase, IN2 was held high
+  continuously until the minimum-throttle limit switch confirmed.
+- **Why it was a problem:** unlike the previous phase, this one had no backup
+  timeout, so IN2 stayed on if the confirmation never arrived. The firmware
+  only knew where the throttle was through the limit switch and the elapsed
+  time.
+- **Solution:** a position sensor on the throttle actuator now gives real
+  position feedback. The controller knows when the throttle has reached
+  minimum and releases IN2.
+- **Note:** the firmware published here is v2.6.0, from before this fix. The
+  position-sensor version is not in this repository yet.
 
 ---
 
@@ -188,9 +191,11 @@ Firmware **v2.6.0** was tested on the aerator with these results:
   engine really running?" or "did the throttle really reach minimum?" use
   live voltage, RPM and the limit switch, not only what the firmware believes.
   This is what made the recovery after power cuts reliable.
-- **Every waiting state needs a timeout.** The one open field issue (IN2) is a
-  phase that waits on a sensor with no backup limit. A missing or noisy sensor
-  must never leave an actuator energized.
+- **Measure the actuator's position instead of estimating it.** The IN2 issue
+  came from a phase that inferred the throttle position from a single limit
+  switch and time, with no backup limit. Real position feedback removed it.
+  Every waiting state still deserves a timeout, so that a missing or noisy
+  sensor never leaves an actuator energized.
 - **Remote control must not be weaker than the buttons.** Early remote
   commands demanded stricter states than the physical buttons. After a failed
   start the node could only be recovered on site. The commands now mirror the
@@ -213,16 +218,14 @@ Firmware **v2.6.0** was tested on the aerator with these results:
 
 ## 6. Next steps
 
-1. Fix the IN2 hold: add a timeout and check the limit-switch input.
-2. **Position feedback:** add a precision multi-turn potentiometer on the
-   gearbox output shaft. It needs filtering and a deadband against diesel
-   vibration.
-3. **Stepper actuator evaluation:**
+1. Publish the firmware version with position-sensor feedback (the fix for
+   IN2).
+2. **Stepper actuator evaluation:**
    - it would give a known position from step counting;
    - check that its torque overcomes the throttle return spring;
    - choose between a self-locking gearbox and direct drive, which needs a
      continuous holding current.
-4. Fabricate and test PCB revision 2.0.
+3. Fabricate and test PCB revision 2.0.
 
 ---
 
