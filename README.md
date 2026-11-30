@@ -168,7 +168,7 @@ Firmware **v2.6.0** was tested on the aerator with these results:
 | Full start and stop cycle under normal operation | ✅ Correct |
 | Unexpected ESP32 reset while running | ✅ Restored the last known state without manual action |
 | Total power cut while running | ✅ Restored the last known state on power-up, without STOP having been pressed first |
-| Stop sequence, deceleration line (IN2) | ✅ Solved with position-sensor feedback (see below) |
+| Stop sequence, deceleration line (IN2) | ✅ Solved with limit-switch position feedback (see below) |
 
 **Finding solved: deceleration relay (IN2).**
 - **What happened:** in the "waiting for engine off" phase, IN2 was held high
@@ -177,11 +177,15 @@ Firmware **v2.6.0** was tested on the aerator with these results:
   timeout, so IN2 stayed on if the confirmation never arrived. The firmware
   only knew where the throttle was through the limit switch and the elapsed
   time.
-- **Solution:** a position sensor on the throttle actuator now gives real
-  position feedback. The controller knows when the throttle has reached
-  minimum and releases IN2.
-- **Note:** the firmware published here is v2.6.0, from before this fix. The
-  position-sensor version is not in this repository yet.
+- **Solution:** the stop sequence now uses the minimum-position limit switch
+  as real position feedback (`processStop()` → `STOP_WAIT_ENGINE_OFF`):
+  - IN2 is driven only while `isAtMinPosition()` is false;
+  - as soon as the switch confirms minimum, the actuator is released
+    (`setAcel(LOW, LOW)`);
+  - only then is the engine-off check run, using voltage and RPM, with a
+    15 s backup timeout.
+
+  This fix is part of the firmware in this repository.
 
 ---
 
@@ -191,9 +195,9 @@ Firmware **v2.6.0** was tested on the aerator with these results:
   engine really running?" or "did the throttle really reach minimum?" use
   live voltage, RPM and the limit switch, not only what the firmware believes.
   This is what made the recovery after power cuts reliable.
-- **Measure the actuator's position instead of estimating it.** The IN2 issue
-  came from a phase that inferred the throttle position from a single limit
-  switch and time, with no backup limit. Real position feedback removed it.
+- **Use position feedback instead of estimating it.** The IN2 issue came from
+  a phase that kept the actuator driven without checking where the throttle
+  actually was. Releasing IN2 on the limit-switch confirmation solved it.
   Every waiting state still deserves a timeout, so that a missing or noisy
   sensor never leaves an actuator energized.
 - **Remote control must not be weaker than the buttons.** Early remote
@@ -218,8 +222,10 @@ Firmware **v2.6.0** was tested on the aerator with these results:
 
 ## 6. Next steps
 
-1. Publish the firmware version with position-sensor feedback (the fix for
-   IN2).
+1. **Continuous position feedback:** add a precision multi-turn
+   potentiometer on the gearbox output shaft. The limit switch only confirms
+   the minimum; a potentiometer would give the position across the whole
+   travel. It needs filtering and a deadband against diesel vibration.
 2. **Stepper actuator evaluation:**
    - it would give a known position from step counting;
    - check that its torque overcomes the throttle return spring;
